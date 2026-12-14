@@ -1,0 +1,63 @@
+"""Matte monochrome themes (DARK / LIGHT) — 0ch00mexe design system."""
+
+from __future__ import annotations
+
+THEMES: dict[str, dict[str, str]] = {
+    "dark": {
+        "BG_CANVAS": "#131416",
+        "BG_SURFACE": "#181A1D",
+        "BG_ELEVATED": "#1E2024",
+        "BG_SUBTLE": "#15171A",
+        "BORDER_SUBTLE": "#222428",
+        "BORDER_DEFAULT": "#2B2E33",
+        "BORDER_STRONG": "#454952",
+        "TEXT_PRIMARY": "#F2F2F4",
+        "TEXT_SECONDARY": "#A1A5AE",
+        "TEXT_MUTED": "#686C74",
+        "ACCENT_BG": "#F2F2F4",
+        "ACCENT_FG": "#131416",
+        "ACCENT_HOVER": "#D9DCE1",
+        "DOT_1": "#D8D9DC",
+        "DOT_2": "#464950",
+        "DOT_3": "#2C2F35",
+        "DANGER_BG": "#181A1D",
+        "DANGER_FG": "#A1A5AE",
+        "DANGER_BORDER": "#2B2E33",
+        "DANGER_HOVER_BG": "#261B1D",
+        "DANGER_HOVER_FG": "#D9A3A6",
+        "DANGER_HOVER_BORDER": "#5A3A3E",
+        "DISABLED_BG": "#15171A",
+        "DISABLED_FG": "#454952",
+        "DISABLED_BORDER": "#222428",
+    },
+    "light": {
+        "BG_CANVAS": "#F7F7F8",
+        "BG_SURFACE": "#FFFFFF",
+        "BG_ELEVATED": "#EFEFF1",
+        "BG_SUBTLE": "#F2F3F5",
+        "BORDER_SUBTLE": "#E4E6EA",
+        "BORDER_DEFAULT": "#D5D8DE",
+        "BORDER_STRONG": "#131416",
+        "TEXT_PRIMARY": "#131416",
+        "TEXT_SECONDARY": "#4E525A",
+        "TEXT_MUTED": "#767A82",
+        "ACCENT_BG": "#131416",
+        "ACCENT_FG": "#F7F7F8",
+        "ACCENT_HOVER": "#2A2D32",
+        "DOT_1": "#383A3F",
+        "DOT_2": "#B8BCC4",
+        "DOT_3": "#D5D8DE",
+        "DANGER_BG": "#FFFFFF",
+        "DANGER_FG": "#4E525A",
+        "DANGER_BORDER": "#D5D8DE",
+        "DANGER_HOVER_BG": "#F5ECEC",
+        "DANGER_HOVER_FG": "#7A2E2E",
+        "DANGER_HOVER_BORDER": "#C9A3A3",
+        "DISABLED_BG": "#F2F3F5",
+        "DISABLED_FG": "#A6AAB2",
+        "DISABLED_BORDER": "#E4E6EA",
+    },
+}
+
+THEME_ORDER: tuple[str, str] = ("dark", "light")
+THEME_LABELS: dict[str, str] = {"dark": "◐ DARK", "light": "◐ LIGHT"}

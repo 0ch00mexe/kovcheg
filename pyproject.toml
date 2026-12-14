@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kovcheg"
+version = "4.0.0"
+description = "100% offline cross-platform system migration, backup, and encrypted archive utility."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [{ name = "0ch00mexe" }]
+keywords = ["backup", "migration", "offline", "dotfiles", "encryption", "cross-platform"]
+
+[project.scripts]
+kovcheg = "kovcheg.main:main"
+
+[tool.setuptools.packages.find]
+include = ["kovcheg*"]
