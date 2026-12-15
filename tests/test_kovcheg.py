@@ -407,7 +407,10 @@ class TestEndToEndCollectVerifyRestore(unittest.TestCase):
 
     def test_env_redaction_option(self) -> None:
         with secure_temp_dir("kovcheg_env_") as tmp:
-            with mock.patch.dict(os.environ, {"KOVCHEG_TEST_API_KEY": "super-secret-value", "KOVCHEG_PLAIN": "ok"}):
+            with (
+                mock.patch("kovcheg.exporters.get_sys_key", return_value="linux"),
+                mock.patch.dict(os.environ, {"KOVCHEG_TEST_API_KEY": "super-secret-value", "KOVCHEG_PLAIN": "ok"}),
+            ):
                 exported = export_hidden_treasures(tmp, include_secrets=True, redact_env_secrets=True)
             self.assertIn("03_Keys_And_Shell/ПЕРЕМЕННЫЕ_СРЕДЫ.txt", exported)
             txt = (tmp / "03_Keys_And_Shell" / "ПЕРЕМЕННЫЕ_СРЕДЫ.txt").read_text(encoding="utf-8")
