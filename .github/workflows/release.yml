@@ -59,6 +59,7 @@ jobs:
           pyinstaller --noconfirm --onefile --windowed `
             --paths . `
             --collect-submodules kovcheg `
+            --icon ".github/assets/kovcheg.ico" `
             --name "Kovcheg-Windows" `
             desktop/kovcheg_launcher.py
 
@@ -136,6 +137,7 @@ jobs:
           pyinstaller --noconfirm --onefile --windowed \
             --paths . \
             --collect-submodules kovcheg \
+            --icon ".github/assets/kovcheg.icns" \
             --name "Kovcheg-macOS" \
             desktop/kovcheg_launcher.py
           ./dist/Kovcheg-macOS.app/Contents/MacOS/Kovcheg-macOS --self-test
