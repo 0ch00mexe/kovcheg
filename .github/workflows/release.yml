@@ -76,6 +76,7 @@ jobs:
         with:
           name: Kovcheg-Windows
           path: dist/Kovcheg-Windows.exe
+          retention-days: 3
 
   build-linux:
     needs: [test]
@@ -111,6 +112,7 @@ jobs:
         with:
           name: Kovcheg-Linux
           path: dist/Kovcheg-Linux
+          retention-days: 3
 
   build-macos:
     needs: [test]
@@ -147,6 +149,7 @@ jobs:
         with:
           name: Kovcheg-macOS
           path: dist/Kovcheg-macOS.zip
+          retention-days: 3
 
       - id: mark_built
         run: echo "built=true" >> "$GITHUB_OUTPUT"
@@ -175,7 +178,7 @@ jobs:
           cat SHA256SUMS.txt
 
       - name: Publish Windows and Linux to GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ inputs.release_tag || github.ref_name }}
           name: Ковчег ${{ inputs.release_tag || github.ref_name }}
@@ -205,7 +208,7 @@ jobs:
           cat SHA256SUMS-macOS.txt
 
       - name: Attach macOS build to GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ inputs.release_tag || github.ref_name }}
           name: Ковчег ${{ inputs.release_tag || github.ref_name }}
