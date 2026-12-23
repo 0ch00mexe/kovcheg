@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kovcheg"
-version = "4.0.0"
+version = "4.0.1"
 description = "100% offline cross-platform system migration, backup, and encrypted archive utility."
 readme = "README.md"
 license = { file = "LICENSE" }

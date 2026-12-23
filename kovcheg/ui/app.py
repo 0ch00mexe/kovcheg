@@ -141,6 +141,7 @@ class KovchegApp:
         self.excludes_var = tk.StringVar(value="*.iso, *.dmg")
         self.make_zip_var = tk.BooleanVar(value=False)
         self.encrypt_var = tk.BooleanVar(value=False)
+        self.keep_unencrypted_var = tk.BooleanVar(value=False)
         self.password_var = tk.StringVar(value="")
         self.password_confirm_var = tk.StringVar(value="")
         self.include_secrets_var = tk.BooleanVar(value=True)
@@ -647,7 +648,15 @@ class KovchegApp:
             style="Card.TCheckbutton",
         )
         cb_red.state(["!alternate"])
-        cb_red.pack(side="left")
+        cb_red.pack(side="left", padx=(0, 14))
+        cb_keep = ttk.Checkbutton(
+            r4,
+            text="Оставлять открытую папку при шифровании",
+            variable=self.keep_unencrypted_var,
+            style="Card.TCheckbutton",
+        )
+        cb_keep.state(["!alternate"])
+        cb_keep.pack(side="left")
 
         cat_body = self._make_panel(page, "// каталог модулей", expand=True)
 
@@ -692,7 +701,8 @@ class KovchegApp:
         scrollbar = ttk.Scrollbar(list_wrap, orient="vertical", command=canvas.yview)
         self.list_inner = ttk.Frame(canvas, style="Surface.TFrame")
         self.list_inner.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
-        canvas.create_window((0, 0), window=self.list_inner, anchor="nw")
+        list_win_id = canvas.create_window((0, 0), window=self.list_inner, anchor="nw")
+        canvas.bind("<Configure>", lambda e, c=canvas, w=list_win_id: c.itemconfigure(w, width=e.width))
         canvas.configure(yscrollcommand=scrollbar.set)
         canvas.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
@@ -768,7 +778,8 @@ class KovchegApp:
         p_scroll = ttk.Scrollbar(wrap, orient="vertical", command=p_canvas.yview)
         self.proj_inner = ttk.Frame(p_canvas, style="Surface.TFrame")
         self.proj_inner.bind("<Configure>", lambda _e: p_canvas.configure(scrollregion=p_canvas.bbox("all")))
-        p_canvas.create_window((0, 0), window=self.proj_inner, anchor="nw")
+        proj_win_id = p_canvas.create_window((0, 0), window=self.proj_inner, anchor="nw")
+        p_canvas.bind("<Configure>", lambda e, c=p_canvas, w=proj_win_id: c.itemconfigure(w, width=e.width))
         p_canvas.configure(yscrollcommand=p_scroll.set)
         p_canvas.pack(side="left", fill="both", expand=True)
         p_scroll.pack(side="right", fill="y")
@@ -1095,6 +1106,7 @@ class KovchegApp:
             make_zip=self.make_zip_var.get(),
             encrypt=encrypt,
             password=pwd,
+            keep_unencrypted=self.keep_unencrypted_var.get(),
             include_secrets=self.include_secrets_var.get(),
             redact_env_secrets=self.redact_env_var.get(),
             sys_key=self.sys_key,
@@ -1117,6 +1129,9 @@ class KovchegApp:
             except Exception as exc:
                 self._log(self.log_box, f"[ERR] {exc}")
             finally:
+                if encrypt:
+                    self._post(self.password_var.set, "")
+                    self._post(self.password_confirm_var.set, "")
                 self._post(self._set_busy, False)
 
         threading.Thread(target=worker, daemon=True).start()
@@ -1410,7 +1425,12 @@ def launch_gui() -> int:
             ctypes.windll.shcore.SetProcessDpiAwareness(1)
         except Exception:
             pass
-    root = tk.Tk()
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:
+        print(f"Не удалось открыть графическое окно ({exc}).", file=sys.stderr)
+        print("Для работы без дисплея используйте CLI: kovcheg --help", file=sys.stderr)
+        return 1
     KovchegApp(root)
     root.mainloop()
     return 0

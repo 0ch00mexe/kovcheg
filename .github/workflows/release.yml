@@ -2,12 +2,15 @@ name: Build & Release Kovcheg Desktop Binaries
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
+  pull_request:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Тег релиза (например v4.0.0; пусто = только Artifacts)'
+        description: 'Тег релиза (например v4.0.1; пусто = только Artifacts)'
         required: false
         default: ''
         type: string
@@ -25,10 +28,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -39,11 +42,12 @@ jobs:
 
   build-windows:
     needs: [test]
+    if: ${{ startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' }}
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -72,7 +76,7 @@ jobs:
             exit 1
           }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Kovcheg-Windows
           path: dist/Kovcheg-Windows.exe
@@ -80,11 +84,12 @@ jobs:
 
   build-linux:
     needs: [test]
+    if: ${{ startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -108,7 +113,7 @@ jobs:
           ./dist/Kovcheg-Linux --version
           ./dist/Kovcheg-Linux --self-test
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Kovcheg-Linux
           path: dist/Kovcheg-Linux
@@ -116,15 +121,15 @@ jobs:
 
   build-macos:
     needs: [test]
-    if: ${{ github.event_name == 'push' || inputs.include_macos }}
+    if: ${{ startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.include_macos) }}
     runs-on: macos-latest
     continue-on-error: true
     outputs:
       built: ${{ steps.mark_built.outputs.built }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -145,7 +150,7 @@ jobs:
           ./dist/Kovcheg-macOS.app/Contents/MacOS/Kovcheg-macOS --self-test
           cd dist && zip -ry "Kovcheg-macOS.zip" "Kovcheg-macOS.app"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Kovcheg-macOS
           path: dist/Kovcheg-macOS.zip
@@ -161,12 +166,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: Kovcheg-Windows
           path: release-artifacts
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: Kovcheg-Linux
           path: release-artifacts
@@ -178,7 +183,7 @@ jobs:
           cat SHA256SUMS.txt
 
       - name: Publish Windows and Linux to GitHub Release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           tag_name: ${{ inputs.release_tag || github.ref_name }}
           name: Ковчег ${{ inputs.release_tag || github.ref_name }}
@@ -196,7 +201,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: Kovcheg-macOS
           path: release-artifacts
@@ -208,7 +213,7 @@ jobs:
           cat SHA256SUMS-macOS.txt
 
       - name: Attach macOS build to GitHub Release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           tag_name: ${{ inputs.release_tag || github.ref_name }}
           name: Ковчег ${{ inputs.release_tag || github.ref_name }}

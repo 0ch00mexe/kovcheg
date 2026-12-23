@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import secrets
 import struct
 import threading
 from pathlib import Path
@@ -65,7 +66,7 @@ def encrypt_file_kovcheg(
 
     total_size = src_path.stat().st_size
     dst_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = dst_path.with_name(f".{dst_path.name}.tmp.{os.getpid()}")
+    tmp_path = dst_path.with_name(f".{dst_path.name}.tmp.{os.getpid()}.{secrets.token_hex(4)}")
 
     mac = hmac.new(mac_key, header, hashlib.sha256)
     counter = 0
@@ -116,7 +117,7 @@ def verify_kovcheg_file(
             salt = rest_hdr[0:16]
             nonce = rest_hdr[16:32]
             (chunk_size,) = struct.unpack(">I", rest_hdr[32:36])
-            chunk_size = max(4096, min(chunk_size, 16 * 1024 * 1024))
+            chunk_size = max(4096, min((chunk_size // 32) * 32, 16 * 1024 * 1024))
             _, mac_key = derive_keys(password, salt)
             mac = hmac.new(mac_key, magic + rest_hdr, hashlib.sha256)
             remaining = file_size - _HEADER_V2_LEN - _MAC_LEN
@@ -171,7 +172,7 @@ def decrypt_file_kovcheg(
 
     file_size = enc_path.stat().st_size
     dst_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = dst_path.with_name(f".{dst_path.name}.tmp.{os.getpid()}")
+    tmp_path = dst_path.with_name(f".{dst_path.name}.tmp.{os.getpid()}.{secrets.token_hex(4)}")
 
     try:
         with enc_path.open("rb") as in_fp, tmp_path.open("wb") as out_fp:

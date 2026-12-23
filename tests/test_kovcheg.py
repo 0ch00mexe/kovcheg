@@ -234,9 +234,18 @@ class TestSecurityGuards(unittest.TestCase):
             with self.assertRaises(ValueError):
                 safe_extract_zip(sym_zip, tmp / "out2")
 
+            dot_zip = tmp / "dot.zip"
+            with zipfile.ZipFile(dot_zip, "w") as zf:
+                zf.writestr("./", "")
+                zf.writestr("./ok.txt", "ok")
+            out3 = safe_extract_zip(dot_zip, tmp / "out3")
+            self.assertEqual((out3 / "ok.txt").read_text(encoding="utf-8"), "ok")
+
     def test_is_safe_restore_target(self) -> None:
-        ok_home, _ = is_safe_restore_target(Path.home() / "Documents" / "file.txt")
-        self.assertTrue(ok_home)
+        ok_home_child, _ = is_safe_restore_target(Path.home() / "Documents" / "file.txt")
+        self.assertTrue(ok_home_child)
+        ok_home_root, _ = is_safe_restore_target(Path.home())
+        self.assertFalse(ok_home_root)
         if platform.system().lower() != "windows":
             ok_etc, _ = is_safe_restore_target(Path("/etc/hosts"))
             self.assertFalse(ok_etc)
@@ -332,6 +341,7 @@ class TestEndToEndCollectVerifyRestore(unittest.TestCase):
                 make_zip=True,
                 encrypt=True,
                 password="vault-password-2026",
+                keep_unencrypted=True,
                 export_browsers=False,
                 export_hidden=False,
                 export_portal=True,
@@ -421,6 +431,86 @@ class TestEndToEndCollectVerifyRestore(unittest.TestCase):
     def test_cli_version_and_self_test(self) -> None:
         self.assertEqual(run_cli(["--version"]), 0)
         self.assertEqual(run_cli(["--self-test"]), 0)
+
+    def test_encrypt_removes_plaintext_bundle_by_default(self) -> None:
+        with secure_temp_dir("kovcheg_wipe_") as tmp:
+            src_dir = tmp / "docs"
+            src_dir.mkdir()
+            (src_dir / "note.txt").write_text("secret note", encoding="utf-8")
+            dest = tmp / "out"
+            cfg = CollectConfig(
+                dest_dir=dest,
+                bundle_name="EncryptedOnly",
+                selected_ids=(),
+                custom_entries=({"id": "c1", "name": "Docs", "source_path": str(src_dir)},),
+                make_zip=True,
+                encrypt=True,
+                password="strong-password-401",
+                export_browsers=False,
+                export_hidden=False,
+                export_portal=False,
+            )
+            res = run_collection(cfg)
+            self.assertIsNotNone(res.archive_path)
+            assert res.archive_path is not None
+            self.assertTrue(res.archive_path.is_file())
+            self.assertFalse(res.bundle_dir.exists(), "Plaintext folder must be removed after encrypted archive verify")
+            ok, _ = verify_bundle(res.archive_path, password="strong-password-401")
+            self.assertTrue(ok)
+
+    def test_copy_skips_fifo_named_pipe_without_blocking(self) -> None:
+        if platform.system().lower() == "windows" or not hasattr(os, "mkfifo"):
+            self.skipTest("POSIX FIFO test")
+        with secure_temp_dir("kovcheg_fifo_") as tmp:
+            src = tmp / "src"
+            src.mkdir()
+            (src / "regular.txt").write_text("ok", encoding="utf-8")
+            os.mkfifo(src / "hanging_pipe")
+            bundle = tmp / "bundle"
+            bundle.mkdir()
+            fc, _, shas, _ = copy_path_into_bundle(
+                src=src,
+                dst=bundle / "out",
+                excludes=[],
+                bundle_resolved=bundle.resolve(),
+            )
+            self.assertEqual(fc, 1)
+            self.assertIn("regular.txt", shas)
+            self.assertFalse((bundle / "out" / "hanging_pipe").exists())
+
+    def test_cross_os_shell_rc_restore_redirects_safely(self) -> None:
+        with secure_temp_dir("kovcheg_cross_shell_") as tmp:
+            fake_home = tmp / "home"
+            fake_home.mkdir()
+            bundle = tmp / "bundle"
+            (bundle / "03_Keys_And_Shell" / "terminal").mkdir(parents=True)
+            (bundle / "03_Keys_And_Shell" / "terminal" / ".bashrc").write_text("export FOO=1\n", encoding="utf-8")
+            manifest = {
+                "schema_version": "4.0.1",
+                "bundle_name": "LinuxBox",
+                "source_os": "Linux 6.12",
+                "entries": [
+                    {
+                        "id": "shell_rc:.bashrc",
+                        "catalog_id": "shell_rc",
+                        "name": "Профили оболочки (.bashrc)",
+                        "bundle_path": "03_Keys_And_Shell/terminal/.bashrc",
+                        "source_path": "~/.bashrc",
+                        "target_restore_path": "~/.bashrc",
+                        "status": "collected",
+                    }
+                ],
+            }
+            (bundle / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            with (
+                mock.patch("pathlib.Path.home", return_value=fake_home),
+                mock.patch("kovcheg.restore.get_sys_key", return_value="windows"),
+            ):
+                rstat = run_restore(RestoreConfig(source=bundle, dry_run=False))
+            self.assertEqual(rstat["restored_files"], 1)
+            redirected = fake_home / "Kovcheg_Restored_Shell" / ".bashrc"
+            self.assertTrue(redirected.is_file())
+            self.assertEqual(redirected.read_text(encoding="utf-8"), "export FOO=1\n")
 
 
 if __name__ == "__main__":

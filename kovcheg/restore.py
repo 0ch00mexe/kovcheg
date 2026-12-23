@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import stat
 import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from .constants import PROTECTED_RESTORE_IDS
+from .constants import OS_SPECIFIC_SHELL_IDS, PROTECTED_RESTORE_IDS
 from .crypto import decrypt_file_kovcheg, verify_kovcheg_file
 from .security import (
     apply_private_tree_permissions,
@@ -19,7 +20,7 @@ from .security import (
     safe_join,
     secure_temp_dir,
 )
-from .utils import expand_dst, file_sha256
+from .utils import expand_dst, file_sha256, get_sys_key
 
 LogFn = Callable[[str], None]
 ProgressFn = Callable[[float], None]
@@ -122,8 +123,14 @@ def verify_bundle(
 
 def _copy_file_with_conflict(src_file: Path, dst_file: Path, conflict_mode: str) -> str:
     """Copies one regular file respecting conflict mode and never following symlinks."""
-    if src_file.is_symlink():
+    try:
+        st = os.lstat(src_file)
+    except OSError:
+        return "skipped_error"
+    if stat.S_ISLNK(st.st_mode):
         return "skipped_symlink"
+    if not stat.S_ISREG(st.st_mode):
+        return "skipped_special"
     if dst_file.is_symlink():
         return "skipped_dst_symlink"
     dst_file.parent.mkdir(parents=True, exist_ok=True)
@@ -138,6 +145,17 @@ def _copy_file_with_conflict(src_file: Path, dst_file: Path, conflict_mode: str)
     return "copied"
 
 
+def _parse_manifest_os(raw_os: str) -> str | None:
+    low = (raw_os or "").lower()
+    if "windows" in low:
+        return "windows"
+    if "darwin" in low or "macos" in low:
+        return "darwin"
+    if "linux" in low:
+        return "linux"
+    return None
+
+
 def _restore_from_work_dir(
     work_dir: Path,
     config: RestoreConfig,
@@ -150,6 +168,8 @@ def _restore_from_work_dir(
         raise FileNotFoundError(f"manifest.json не найден в {work_dir}")
 
     manifest = json.loads(mfile.read_text(encoding="utf-8"))
+    manifest_os = _parse_manifest_os(str(manifest.get("source_os") or ""))
+    current_os = get_sys_key()
     entries = manifest.get("entries", [])
     total = max(1, len(entries))
     mode_label = "DRY-RUN" if config.dry_run else f"ЗАПИСЬ ({config.conflict_mode})"
@@ -186,6 +206,9 @@ def _restore_from_work_dir(
         if entry_id in PROTECTED_RESTORE_IDS:
             dst = Path.home() / "Kovcheg_Restored_System" / bsrc.name
             log(f"[SAFE] Системный файл '{entry.get('name')}' перенаправлен в {dst} (оригинал ОС не затронут)")
+        elif entry_id in OS_SPECIFIC_SHELL_IDS and manifest_os and manifest_os != current_os:
+            dst = Path.home() / "Kovcheg_Restored_Shell" / bsrc.name
+            log(f"[SAFE] Конфиг оболочки из {manifest_os} перенаправлен в {dst} (конфиг {current_os} не затронут)")
         else:
             dst = expand_dst(raw_target, entry_id=entry_id)
 

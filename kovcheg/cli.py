@@ -54,6 +54,7 @@ def _cmd_collect(args: argparse.Namespace) -> int:
         make_zip=args.zip,
         encrypt=args.encrypt,
         password=password,
+        keep_unencrypted=args.keep_unencrypted,
         export_browsers=not args.no_browsers_export,
         export_hidden=not args.no_hidden,
         include_secrets=not args.no_secrets,
@@ -183,6 +184,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_col.add_argument("--no-portal", action="store_true", help="Не создавать ОТКРЫТЬ_АРХИВ.html")
     p_col.add_argument("--zip", action="store_true", help="Упаковать в .zip")
     p_col.add_argument("--encrypt", action="store_true", help="Зашифровать в .kovcheg (потоковый KOVCHEG2)")
+    p_col.add_argument(
+        "--keep-unencrypted",
+        action="store_true",
+        help="Оставить открытую папку после создания и проверки .kovcheg",
+    )
 
     p_res = sub.add_parser("restore", help="Восстановить данные из папки или .kovcheg")
     p_res.add_argument("source", help="Путь к папке с manifest.json или файлу .kovcheg")

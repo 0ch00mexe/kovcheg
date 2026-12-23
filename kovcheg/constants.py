@@ -4,7 +4,7 @@ from __future__ import annotations
 
 APP_NAME = "Ковчег"
 APP_SLUG = "kovcheg"
-APP_VERSION = "4.0.0"
+APP_VERSION = "4.0.1"
 
 MAGIC_V1 = b"KOVCHEG1"
 MAGIC_V2 = b"KOVCHEG2"
@@ -163,6 +163,9 @@ PRESET_IDS: dict[str, frozenset[str]] = {
 
 # System-level catalog items that must never overwrite OS files automatically on restore.
 PROTECTED_RESTORE_IDS: frozenset[str] = frozenset({"hosts_file"})
+
+# Shell configs/histories that are OS-specific and must not overwrite foreign OS configs on cross-OS restore.
+OS_SPECIFIC_SHELL_IDS: frozenset[str] = frozenset({"shell_rc", "shell_history"})
 
 SENSITIVE_ENV_TOKENS: tuple[str, ...] = (
     "KEY",

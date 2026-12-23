@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import os
 import platform
+import secrets
 import shutil
+import stat
 import threading
 import zipfile
 from dataclasses import dataclass, field
@@ -15,7 +17,7 @@ from typing import Any, Callable
 
 from .catalog import CATALOG, CATALOG_BY_ID, item_paths_for_os
 from .constants import APP_VERSION, HEAVY_EXCLUDES, PRESET_IDS
-from .crypto import encrypt_file_kovcheg
+from .crypto import encrypt_file_kovcheg, verify_kovcheg_file
 from .exporters import (
     export_browser_treasures,
     export_hidden_treasures,
@@ -56,6 +58,7 @@ class CollectConfig:
     make_zip: bool = False
     encrypt: bool = False
     password: str = ""
+    keep_unencrypted: bool = False
     export_browsers: bool = True
     export_hidden: bool = True
     include_secrets: bool = True
@@ -121,9 +124,14 @@ def copy_path_into_bundle(
     if src.is_symlink():
         return 0, 0, {}, 1
 
-    if src.is_file():
+    try:
+        src_st = os.lstat(src)
+    except OSError:
+        return 0, 0, {}, 0
+
+    if stat.S_ISREG(src_st.st_mode):
         try:
-            sz = src.stat().st_size
+            sz = src_st.st_size
             if max_bytes == 0 or sz <= max_bytes:
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dst, follow_symlinks=False)
@@ -135,6 +143,9 @@ def copy_path_into_bundle(
         except OSError:
             pass
         return fc, bc, sha_map, skipped_symlinks
+
+    if not stat.S_ISDIR(src_st.st_mode):
+        return 0, 0, {}, 0
 
     for root, dirs, files in os.walk(src, followlinks=False):
         if cancel_event is not None and cancel_event.is_set():
@@ -174,12 +185,19 @@ def copy_path_into_bundle(
             if is_excluded(rel_file, excludes):
                 continue
             sf = cur_path / fname
-            if sf.is_symlink():
+            try:
+                st = os.lstat(sf)
+            except OSError:
+                continue
+            if stat.S_ISLNK(st.st_mode):
                 skipped_symlinks += 1
+                continue
+            if not stat.S_ISREG(st.st_mode):
+                # Skip FIFOs (named pipes), Unix sockets, and device nodes so copy never blocks
                 continue
             df = target_dir / fname
             try:
-                sz = sf.stat().st_size
+                sz = st.st_size
                 if max_bytes > 0 and sz > max_bytes:
                     continue
                 shutil.copy2(sf, df, follow_symlinks=False)
@@ -196,9 +214,9 @@ def copy_path_into_bundle(
 
 
 def _create_zip_no_symlinks(bundle_dir: Path, zip_path: Path, cancel_event: threading.Event | None = None) -> Path:
-    """Packs `bundle_dir` into a standard ZIP archive strictly skipping symlinks."""
+    """Packs `bundle_dir` into a standard ZIP archive strictly skipping symlinks and special files."""
     base_name = bundle_dir.name
-    tmp_zip = zip_path.with_name(f".{zip_path.name}.tmp.{os.getpid()}")
+    tmp_zip = zip_path.with_name(f".{zip_path.name}.tmp.{os.getpid()}.{secrets.token_hex(4)}")
     try:
         with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
             for root, dirs, files in os.walk(bundle_dir, followlinks=False):
@@ -210,7 +228,10 @@ def _create_zip_no_symlinks(bundle_dir: Path, zip_path: Path, cancel_event: thre
                     if cancel_event is not None and cancel_event.is_set():
                         raise InterruptedError("Упаковка в ZIP отменена")
                     fp = cp / fn
-                    if fp.is_symlink():
+                    try:
+                        if not stat.S_ISREG(os.lstat(fp).st_mode):
+                            continue
+                    except OSError:
                         continue
                     arcname = f"{base_name}/{fp.relative_to(bundle_dir).as_posix()}"
                     zf.write(fp, arcname)
@@ -465,8 +486,14 @@ def run_collection(
                 encrypt_file_kovcheg(zpath, epath, config.password, cancel_event=cancel_event)
             finally:
                 zpath.unlink(missing_ok=True)
+            ok_v, msg_v = verify_kovcheg_file(epath, config.password, cancel_event=cancel_event)
+            if not ok_v:
+                raise RuntimeError(f"Контрольная проверка шифроархива не пройдена: {msg_v}")
             archive_path = epath
-            log(f"[OK] Шифроархив создан: {epath}")
+            log(f"[OK] Шифроархив создан и проверен: {epath}")
+            if not config.keep_unencrypted:
+                shutil.rmtree(bundle_dir, ignore_errors=True)
+                log("[OK] Незашифрованная промежуточная папка удалена")
         else:
             archive_path = zpath
             log(f"[OK] ZIP-архив создан: {zpath}")

@@ -109,7 +109,10 @@ def safe_extract_zip(
                 raise ValueError(f"Архив содержит символическую ссылку, распаковка отклонена: {info.filename!r}")
 
             if info.is_dir():
-                target_dir = safe_join(dest_resolved, info.filename.rstrip("/"))
+                rel_dir = info.filename.rstrip("/")
+                if rel_dir in ("", "."):
+                    continue
+                target_dir = safe_join(dest_resolved, rel_dir)
                 target_dir.mkdir(parents=True, exist_ok=True)
                 continue
 
@@ -140,15 +143,26 @@ def is_safe_restore_target(dst: Path, allow_system: bool = False) -> tuple[bool,
     home = Path.home().resolve()
     sys_name = platform.system().lower()
 
+    if resolved == home:
+        return False, f"Запрещено восстановление напрямую в корень домашнего каталога: {resolved}"
+
     if sys_name == "windows":
         low = str(resolved).lower()
-        blocked_prefixes = (
+        sys_root = os.environ.get("SystemRoot", "C:\\Windows").rstrip("\\").lower()
+        prog_files = os.environ.get("ProgramFiles", "C:\\Program Files").rstrip("\\").lower()
+        prog_files_x86 = os.environ.get("ProgramFiles(x86)", "C:\\Program Files (x86)").rstrip("\\").lower()
+        prog_data = os.environ.get("ProgramData", "C:\\ProgramData").rstrip("\\").lower()
+        blocked_prefixes = {
             "c:\\windows",
             "c:\\program files",
             "c:\\program files (x86)",
             "c:\\programdata",
-        )
-        if any(low == b or low.startswith(b + "\\") for b in blocked_prefixes) and not allow_system:
+            sys_root,
+            prog_files,
+            prog_files_x86,
+            prog_data,
+        }
+        if any(low == b or low.startswith(b + "\\") for b in blocked_prefixes if b) and not allow_system:
             return False, f"Системный каталог Windows защищён от перезаписи: {resolved}"
         if not is_within_directory(home, resolved) and not allow_system:
             return False, f"Путь находится вне домашнего каталога пользователя: {resolved}"
